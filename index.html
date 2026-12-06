@@ -3980,5 +3980,21 @@ window._prMax=1.5;try{if(renderer.getPixelRatio()>1.5){renderer.setPixelRatio(1.
 console.log('v11 perf loaded')})();
 
 </script>
+<script>
+/* v12 — производительность: меньше draw calls (кровь, трупы, тени и дальние NPC) */
+(function(){
+setInterval(()=>{try{const now=performance.now();
+if(typeof dcs!=='undefined')while(dcs.length>70)scene.remove(dcs.shift());
+if(typeof gbs!=='undefined')while(gbs.length>90)scene.remove(gbs.shift().m);
+if(typeof rbs!=='undefined')for(const b of rbs)if(b.t0&&now-b.t0>30000)b.t0=now-300001;
+for(const n of npcs){if(n.gone)continue;
+if(n.dead){if(now-n.dead>30000)n.dead=now-300001;continue}
+const d=Math.hypot(n.x-P.x,n.z-P.z),sh=d<25;
+if(n._sh!==sh){n._sh=sh;n.g.traverse(o=>{if(o.isMesh)o.castShadow=sh})}
+if(!(S&&S.veh)&&!n.seated){const v=d<120;if(n._vv!==v){n._vv=v;n.g.visible=v}}}
+}catch(e){}},1000);
+console.log('v12 loaded')})();
+
+</script>
 <div id="sfSplash" style="position:fixed;inset:0;z-index:99999;background:#0b0f0c;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#e8ecdf;font-family:Impact,'Arial Black',sans-serif;transition:opacity .9s;pointer-events:none"><div style="font-size:min(11vw,64px);letter-spacing:.12em;text-shadow:0 0 24px #7a8f4a">SHATTERED FRONT</div><div style="margin-top:14px;font:600 min(3.2vw,15px) Arial,sans-serif;letter-spacing:.35em;color:#9aa58a">TACTICAL 3D SHOOTER</div></div><script>setTimeout(function(){var e=document.getElementById('sfSplash');e.style.opacity=0;setTimeout(function(){e.remove()},1000)},2600)</script>
 </body></html>
