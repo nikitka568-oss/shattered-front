@@ -3966,5 +3966,19 @@ const e=Math.max(0,(n._st||0)-now)/380;if(e>0){const k=Math.sin(e*PI),u=n.g.user
 console.log('v10 loaded')})();
 
 </script>
+<script>
+/* v11 — производительность: меньше травы, ниже разрешение */
+(function(){
+const R2=45*45;
+try{if(typeof grassUpd==='function'&&typeof gM!=='undefined'){const _g=grassUpd;grassUpd=function(){let will=true;try{will=Math.hypot(P.x-gx,P.z-gz)>=12}catch(e){}
+_g.apply(this,arguments);if(!will)return;
+try{const m=gM.instanceMatrix.array,c=gM.instanceColor.array,n=gM.instanceMatrix.count;let k=0;
+for(let i=0;i<n;i++){const x=m[i*16+12],z=m[i*16+14],dx=x-P.x,dz=z-P.z;if(dx*dx+dz*dz>R2)continue;const h=((x*7.13+z*3.7)%1+1)%1;if(h>.7)continue;
+if(k!==i){m.copyWithin(k*16,i*16,i*16+16);c.copyWithin(k*3,i*3,i*3+3)}k++}
+gM.count=k;gM.instanceMatrix.needsUpdate=true;gM.instanceColor.needsUpdate=true}catch(e){}}}}catch(e){}
+window._prMax=1.5;try{if(renderer.getPixelRatio()>1.5){renderer.setPixelRatio(1.5);renderer.setSize(innerWidth,innerHeight)}}catch(e){}
+console.log('v11 perf loaded')})();
+
+</script>
 <div id="sfSplash" style="position:fixed;inset:0;z-index:99999;background:#0b0f0c;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#e8ecdf;font-family:Impact,'Arial Black',sans-serif;transition:opacity .9s;pointer-events:none"><div style="font-size:min(11vw,64px);letter-spacing:.12em;text-shadow:0 0 24px #7a8f4a">SHATTERED FRONT</div><div style="margin-top:14px;font:600 min(3.2vw,15px) Arial,sans-serif;letter-spacing:.35em;color:#9aa58a">TACTICAL 3D SHOOTER</div></div><script>setTimeout(function(){var e=document.getElementById('sfSplash');e.style.opacity=0;setTimeout(function(){e.remove()},1000)},2600)</script>
 </body></html>
