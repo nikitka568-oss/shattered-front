@@ -1183,10 +1183,21 @@ if(toggleBtn && listEl){
 
 <script>
 (function(){
+let _og=new Map(),_ogT=-1e9;const _OK=16;
+function _ogBuild(now){
+  _ogT=now;_og=new Map();
+  for(const b of bx){
+    const x0=Math.floor((b.x-b.w-1.2)/_OK),x1=Math.floor((b.x+b.w+1.2)/_OK),z0=Math.floor((b.z-b.d-1.2)/_OK),z1=Math.floor((b.z+b.d+1.2)/_OK);
+    for(let i=x0;i<=x1;i++)for(let j=z0;j<=z1;j++){const k=i*8192+j;let a=_og.get(k);if(!a){a=[];_og.set(k,a)}a.push(b)}
+  }
+}
+const _EMPTY=[];
 function hasObstacleAhead(x,z,ang,dist,rad){
   const px=x+Math.sin(ang)*dist, pz=z+Math.cos(ang)*dist, gy=H(px,pz);
   if(typeof bx==='undefined')return false;
-  for(const b of bx){
+  const _n=performance.now();if(_n-_ogT>250)_ogBuild(_n);
+  const _c=_og.get(Math.floor(px/_OK)*8192+Math.floor(pz/_OK))||_EMPTY;
+  for(const b of _c){
     if(b.y0!==undefined && (gy+1.7<b.y0 || gy>b.y1))continue;
     if(Math.abs(px-b.x)<b.w+rad && Math.abs(pz-b.z)<b.d+rad)return true;
   }
@@ -1291,14 +1302,12 @@ updNpc=function(n,dt,now){
   for(const d of drones){
     if(d.gone || d.t===n.t)continue;
     const dist=Math.hypot(d.x-n.x,d.z-n.z,d.y-(H(n.x,n.z)+1.4));
-    const vis=typeof los==='function'?los(n.x,n.z,d.x,d.z):true;
-    if(n.canShootDrone && dist<85 && vis && dist<drDist){drDist=dist;drTgt=d}
+    if(n.canShootDrone && dist<85 && dist<drDist && (typeof los==='function'?los(n.x,n.z,d.x,d.z):true)){drDist=dist;drTgt=d}
     if(dist<58 && (!threatDrone || dist<threatDrone.dist))threatDrone={d,dist};
   }
   if(S.drone && S.drone.t!==n.t){
     const pdd=Math.hypot(S.drone.x-n.x,S.drone.z-n.z,S.drone.y-(H(n.x,n.z)+1.4));
-    const vis=typeof los==='function'?los(n.x,n.z,S.drone.x,S.drone.z):true;
-    if(n.canShootDrone && pdd<85 && vis && pdd<drDist){drDist=pdd;drTgt=S.drone}
+    if(n.canShootDrone && pdd<85 && pdd<drDist && (typeof los==='function'?los(n.x,n.z,S.drone.x,S.drone.z):true)){drDist=pdd;drTgt=S.drone}
     if(pdd<58 && (!threatDrone || pdd<threatDrone.dist))threatDrone={d:S.drone,dist:pdd};
   }
 
@@ -1460,7 +1469,7 @@ updNpc=function(n,dt,now){
     .b{
       border:2px solid rgba(255,255,255,.68) !important;
       background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.22),rgba(20,26,18,.48)) !important;
-      ${IS_MOBILE?'':'backdrop-filter:blur(3px);'}
+      ${(IS_MOBILE||matchMedia('(pointer:coarse)').matches)?'':'backdrop-filter:blur(3px);'}
       box-shadow:0 4px 14px rgba(0,0,0,.42),inset 0 0 10px rgba(255,255,255,.12) !important;
       transition:transform .08s ease,background .12s ease,border-color .12s ease !important;
     }
@@ -3995,6 +4004,96 @@ if(!(S&&S.veh)&&!n.seated){const v=d<120;if(n._vv!==v){n._vv=v;n.g.visible=v}}}
 }catch(e){}},1000);
 console.log('v12 loaded')})();
 
+</script>
+
+<script>
+/* perf: чанки земли и воды. Геометрия и вершины те же — меняется только то, что отсекается камерой */
+(function(){
+const T=THREE;
+function chunkPlane(mesh,segs,cc,keep,pad){
+  const g=mesh.geometry,pos=g.attributes.position,V=segs+1,n=Math.ceil(segs/cc),out=[];
+  for(let cj=0;cj<n;cj++)for(let ci=0;ci<n;ci++){
+    const idx=[];let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9;
+    for(let j=cj*cc;j<Math.min(segs,(cj+1)*cc);j++)for(let i=ci*cc;i<Math.min(segs,(ci+1)*cc);i++){
+      const a=i+V*j,b=i+V*(j+1),c=(i+1)+V*(j+1),d=(i+1)+V*j;
+      for(const t of [[a,b,d],[b,c,d]]){
+        if(keep&&!keep(t[0],t[1],t[2]))continue;
+        idx.push(t[0],t[1],t[2]);
+        for(const v of t){const x=pos.getX(v),y=pos.getY(v),z=pos.getZ(v);if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z}
+      }
+    }
+    if(!idx.length)continue;
+    const cg=new T.BufferGeometry();
+    for(const k in g.attributes)cg.setAttribute(k,g.attributes[k]);
+    cg.setIndex(new T.BufferAttribute(new Uint32Array(idx),1));
+    y0-=pad;y1+=pad;
+    const cx=(x0+x1)/2,cy=(y0+y1)/2,cz=(z0+z1)/2;
+    cg.boundingSphere=new T.Sphere(new T.Vector3(cx,cy,cz),Math.hypot(x1-x0,y1-y0,z1-z0)/2+.5);
+    cg.boundingBox=new T.Box3(new T.Vector3(x0,y0,z0),new T.Vector3(x1,y1,z1));
+    cg.type='PlaneGeometry'; /* остальной код ориентируется на этот тип (тени/скрытие) */
+    const m=new T.Mesh(cg,mesh.material);
+    m.position.copy(mesh.position);m.rotation.copy(mesh.rotation);m.scale.copy(mesh.scale);
+    m.receiveShadow=mesh.receiveShadow;m.castShadow=false;m.renderOrder=mesh.renderOrder;
+    m.matrixAutoUpdate=false;m.updateMatrix();
+    out.push(m);
+  }
+  return out;
+}
+try{
+  /* земля 360x360 */
+  const ter=scene.children.find(o=>o.isMesh&&o.geometry&&o.geometry.type==='PlaneGeometry'&&o.geometry.attributes.position.count===361*361);
+  if(ter){const cs=chunkPlane(ter,360,30,null,0);scene.remove(ter);for(const m of cs)scene.add(m);console.log('terrain chunks',cs.length)}
+  /* вода 220x220: треугольники, где везде глубина < -0.15 - макс.волна, шейдер всё равно discard'ит */
+  if(typeof wtr!=='undefined'){
+    const bed=wtr.geometry.attributes.aBed.array;
+    const cs=chunkPlane(wtr,220,22,(a,b,c)=>bed[a]>-1.0||bed[b]>-1.0||bed[c]>-1.0,.7);
+    scene.remove(wtr);for(const m of cs)scene.add(m);console.log('water chunks',cs.length)
+  }
+}catch(e){console.warn('chunk perf',e)}
+})();
+</script>
+
+<style>
+/* раскладка как на скриншоте (ландшафт, 852x393 css-px) */
+.b[data-k]{display:flex!important;align-items:center;justify-content:center;font-size:20px!important;width:47px!important;height:47px!important;bottom:auto!important}
+.b[data-k="eye"]{left:17px!important;right:auto!important;top:17px!important}
+.b[data-k="drone"]{left:32px!important;right:auto!important;top:153px!important;width:63px!important;height:63px!important;font-size:15px!important;font-weight:700}
+.b[data-k="door"]{left:105px!important;right:auto!important;top:153px!important}
+.b[data-k="reload"]{right:48px!important;left:auto!important;top:161px!important}
+.b[data-k="swap"]{right:124px!important;left:auto!important;top:194px!important}
+.b[data-k="jump"]{right:48px!important;left:auto!important;top:221px!important}
+.b[data-k="aim"]{right:124px!important;left:auto!important;top:253px!important}
+.b[data-k="crouch"]{right:124px!important;left:auto!important;top:auto!important;bottom:22px!important}
+.b[data-k="fire"]{right:32px!important;left:auto!important;top:auto!important;bottom:32px!important;width:80px!important;height:80px!important;font-size:30px!important}
+.b[data-k="land"]{width:64px!important;height:47px!important;bottom:110px!important}
+#ammo{right:14px!important;top:128px!important;font-size:28px!important;font-weight:800}
+#fpsBox{left:auto!important;right:6px!important;top:6px!important}
+#hpw{position:fixed;left:50%;top:18px;transform:translateX(-50%);width:min(437px,50vw);height:12px;border:2px solid #fff;border-radius:8px;background:rgba(0,0,0,.35);overflow:hidden;pointer-events:none;z-index:5}
+#hpw #hp{position:absolute;left:0;top:0;height:100%;background:#fff;border-radius:6px}
+#hud.x .b:not([data-k="eye"]),#hud.x #joy,#hud.x #ammo,#hud.x #cross,#hud.x #hpw,#hud.x #spawnBar{visibility:hidden}
+</style>
+<script>
+(function(){
+try{
+  /* HP-бар по центру сверху */
+  const hp=document.getElementById('hp'),hud=document.getElementById('hud');
+  if(hp&&hud){const w=document.createElement('div');w.id='hpw';hud.appendChild(w);w.appendChild(hp)}
+  /* миникарта справа сверху */
+  const mm=[...document.querySelectorAll('canvas')].find(c=>c.width===100&&c.height===100);
+  if(mm){const st=mm.style;st.left='auto';st.right='25px';st.top='17px';st.transform='none';st.width='110px';st.height='110px';st.zIndex='4'}
+}catch(e){console.warn('layout',e)}
+/* техника: проверяем столкновение со стенами по носу, центру и корме, а не одной точкой */
+try{
+  const _po=pushOut,HL={camo_bus:3.3,bus:3.3,btr:3.4,pickup:2.5,jeep:2.4,moto:1.0},HW={camo_bus:1.6,bus:1.6,btr:1.7,pickup:1.4,jeep:1.4,moto:.6};
+  pushOut=function(o,r){
+    if(!(o&&o.g&&o.sp!==undefined&&o.h!==undefined))return _po(o,r);
+    const k=o.kind,L=(HL[k]||2.4)-1.3,rad=HW[k]||1.4,s=Math.sin(o.h),c=Math.cos(o.h),x0=o.x,z0=o.z;
+    for(let it=0;it<2;it++)for(const off of[L,0,-L]){
+      const t={x:o.x+s*off,z:o.z+c*off},ax=t.x,az=t.z;_po(t,rad);o.x+=t.x-ax;o.z+=t.z-az}
+    if(Math.hypot(o.x-x0,o.z-z0)>.03)o.sp*=.96;
+  };
+}catch(e){console.warn('veh collide',e)}
+})();
 </script>
 <div id="sfSplash" style="position:fixed;inset:0;z-index:99999;background:#0b0f0c;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#e8ecdf;font-family:Impact,'Arial Black',sans-serif;transition:opacity .9s;pointer-events:none"><div style="font-size:min(11vw,64px);letter-spacing:.12em;text-shadow:0 0 24px #7a8f4a">SHATTERED FRONT</div><div style="margin-top:14px;font:600 min(3.2vw,15px) Arial,sans-serif;letter-spacing:.35em;color:#9aa58a">TACTICAL 3D SHOOTER</div></div><script>setTimeout(function(){var e=document.getElementById('sfSplash');e.style.opacity=0;setTimeout(function(){e.remove()},1000)},2600)</script>
 </body></html>
